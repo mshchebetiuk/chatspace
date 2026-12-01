@@ -84,7 +84,7 @@ describe("MessageInput", () => {
   it("should prevent typing more than 500 characters", async () => {
     const { MessageInput } = await import("./MessageInput");
     const onSendMessage = vi.fn();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     const longMessage = "a".repeat(501);
 
@@ -164,5 +164,33 @@ describe("MessageInput", () => {
     expect(rawDrafts).toBeNull();
     expect(parsedDrafts).toBeNull();
     expect(onSendMessage).not.toHaveBeenCalled();
+  });
+
+  it("should call onSendMessage when clicking the send button", async () => {
+    const { MessageInput } = await import("./MessageInput");
+    const onSendMessage = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MessageInput
+        placeholder="Type a message..."
+        onSendMessage={onSendMessage}
+        disabled={false}
+        conversationId="1"
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: /message/i });
+    const sendButton = screen.getByRole("button", { name: /send/i });
+
+    await user.type(textarea, "Hello Alex!");
+
+    expect(textarea).toBeEnabled();
+    expect(onSendMessage).not.toHaveBeenCalled();
+
+    await user.click(sendButton);
+
+    expect(onSendMessage).toHaveBeenCalledTimes(1);
+    expect(onSendMessage).toHaveBeenCalledWith("Hello Alex!");
   });
 });
