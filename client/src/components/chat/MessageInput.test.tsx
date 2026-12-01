@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 describe("MessageInput", () => {
@@ -192,5 +192,240 @@ describe("MessageInput", () => {
 
     expect(onSendMessage).toHaveBeenCalledTimes(1);
     expect(onSendMessage).toHaveBeenCalledWith("Hello Alex!");
+  });
+
+  it("should clear message draft and reset UI after sending", async () => {
+    const { MessageInput } = await import("./MessageInput");
+    const onSendMessage = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MessageInput
+        placeholder="Type a message..."
+        onSendMessage={onSendMessage}
+        disabled={false}
+        conversationId="1"
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: /message/i });
+    const sendButton = screen.getByRole("button", { name: /send/i });
+
+    await user.type(textarea, "Hello Alex!");
+
+    expect(textarea).toHaveValue("Hello Alex!");
+    expect(sendButton).toBeEnabled();
+
+    await user.click(sendButton);
+
+    const rawDrafts = localStorage.getItem("chatspace:drafts:guest");
+    const parsedDrafts = rawDrafts ? JSON.parse(rawDrafts) : null;
+
+    expect(textarea).toHaveValue("");
+    expect(screen.getByText("0 / 500")).toBeInTheDocument();
+    expect(sendButton).toBeDisabled();
+    expect(textarea).toHaveFocus();
+    expect(parsedDrafts).toEqual({ "1": "" });
+    expect(onSendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("should trim whitespace before sending a message", async () => {
+    const { MessageInput } = await import("./MessageInput");
+    const onSendMessage = vi.fn();
+    const user = userEvent.setup();
+    const message = "  Hello Alex!  ";
+
+    render(
+      <MessageInput
+        placeholder="Type a message..."
+        onSendMessage={onSendMessage}
+        disabled={false}
+        conversationId="1"
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: /message/i });
+    const sendButton = screen.getByRole("button", { name: /send/i });
+
+    await user.type(textarea, message);
+
+    expect(textarea).toHaveValue(message);
+    expect(screen.getByText("15 / 500")).toBeInTheDocument();
+    expect(sendButton).toBeEnabled();
+    expect(onSendMessage).not.toHaveBeenCalled();
+
+    await user.click(sendButton);
+
+    expect(onSendMessage).toHaveBeenCalledWith("Hello Alex!");
+    expect(onSendMessage).toHaveBeenCalledTimes(1);
+    expect(textarea).toHaveValue("");
+  });
+
+  it("should send a message when pressing Enter", async () => {
+    const { MessageInput } = await import("./MessageInput");
+    const onSendMessage = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MessageInput
+        placeholder="Type a message..."
+        onSendMessage={onSendMessage}
+        disabled={false}
+        conversationId="1"
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: /message/i });
+    const sendButton = screen.getByRole("button", { name: /send/i });
+
+    await user.type(textarea, "Hello Alex!");
+
+    expect(textarea).toHaveValue("Hello Alex!");
+    expect(textarea).toHaveFocus();
+    expect(onSendMessage).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+
+    expect(onSendMessage).toHaveBeenCalledWith("Hello Alex!");
+    expect(onSendMessage).toHaveBeenCalledTimes(1);
+    expect(textarea).toHaveValue("");
+    expect(screen.getByText("0 / 500")).toBeInTheDocument();
+    expect(sendButton).toBeDisabled();
+  });
+
+  it("should insert a newline when pressing Shift and Enter", async () => {
+    const { MessageInput } = await import("./MessageInput");
+    const onSendMessage = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MessageInput
+        placeholder="Type a message..."
+        onSendMessage={onSendMessage}
+        disabled={false}
+        conversationId="1"
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: /message/i });
+    const sendButton = screen.getByRole("button", { name: /send/i });
+    const expectedMessage = "Hello Alex!\nHow are you?";
+
+    await user.type(textarea, "Hello Alex!");
+    await user.keyboard("{Shift>}{Enter}{/Shift}");
+    await user.type(textarea, "How are you?");
+
+    const rawDrafts = localStorage.getItem("chatspace:drafts:guest");
+    const parsedDrafts = rawDrafts ? JSON.parse(rawDrafts) : null;
+
+    expect(textarea).toHaveValue(expectedMessage);
+    expect(screen.getByText("24 / 500")).toBeInTheDocument();
+    expect(sendButton).toBeEnabled();
+    expect(textarea).toHaveFocus();
+    expect(onSendMessage).not.toHaveBeenCalled();
+    expect(parsedDrafts).toEqual({ "1": expectedMessage });
+  });
+
+  it("should not send a message when pressing Enter during IME composition", async () => {
+    const { MessageInput } = await import("./MessageInput");
+    const onSendMessage = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MessageInput
+        placeholder="Type a message..."
+        onSendMessage={onSendMessage}
+        disabled={false}
+        conversationId="1"
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: /message/i });
+    const sendButton = screen.getByRole("button", { name: /send/i });
+
+    await user.type(textarea, "Hello Alex!");
+
+    fireEvent.keyDown(textarea, {
+      key: "Enter",
+      code: "Enter",
+      isComposing: true,
+    });
+
+    const rawDrafts = localStorage.getItem("chatspace:drafts:guest");
+    const parsedDrafts = rawDrafts ? JSON.parse(rawDrafts) : null;
+
+    expect(textarea).toHaveValue("Hello Alex!");
+    expect(screen.getByText("11 / 500")).toBeInTheDocument();
+    expect(sendButton).toBeEnabled();
+    expect(textarea).toHaveFocus();
+    expect(onSendMessage).not.toHaveBeenCalled();
+    expect(parsedDrafts).toEqual({ "1": "Hello Alex!" });
+  });
+
+  it("should prevent user interaction when message input is disabled", async () => {
+    const { MessageInput } = await import("./MessageInput");
+    const onSendMessage = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MessageInput
+        placeholder="Type a message..."
+        onSendMessage={onSendMessage}
+        disabled={true}
+        conversationId="1"
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: /message/i });
+    const sendButton = screen.getByRole("button", { name: /send/i });
+
+    await user.type(textarea, "Hello Alex!");
+    await user.click(sendButton);
+
+    expect(textarea).toBeDisabled();
+    expect(sendButton).toBeDisabled();
+    expect(textarea).toHaveValue("");
+    expect(screen.getByText("0 / 500")).toBeInTheDocument();
+    expect(onSendMessage).not.toHaveBeenCalled();
+    expect(localStorage.getItem("chatspace:drafts:guest")).toBeNull();
+  });
+
+  it("should prevent sending a whiespace-only message", async () => {
+    const { MessageInput } = await import("./MessageInput");
+    const onSendMessage = vi.fn();
+    const user = userEvent.setup();
+    const message = " ".repeat(5);
+
+    render(
+      <MessageInput
+        placeholder="Type a message..."
+        onSendMessage={onSendMessage}
+        disabled={false}
+        conversationId="1"
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: /message/i });
+    const sendButton = screen.getByRole("button", { name: /send/i });
+
+    await user.type(textarea, message);
+
+    expect(textarea).toBeEnabled();
+    expect(textarea).toHaveValue(message);
+    expect(screen.getByText("5 / 500")).toBeInTheDocument();
+    expect(sendButton).toBeDisabled();
+
+    await user.click(sendButton);
+    expect(onSendMessage).not.toHaveBeenCalled();
+
+    await user.click(textarea);
+    await user.keyboard("{Enter}");
+    expect(onSendMessage).not.toHaveBeenCalled();
+
+    const rawDrafts = localStorage.getItem("chatspace:drafts:guest");
+    const parsedDrafts = rawDrafts ? JSON.parse(rawDrafts) : null;
+
+    expect(textarea).toHaveValue(message);
+    expect(parsedDrafts).toEqual({ "1": message });
   });
 });
