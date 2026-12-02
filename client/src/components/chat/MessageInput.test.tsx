@@ -15,18 +15,9 @@ describe("MessageInput", () => {
     vi.restoreAllMocks();
   });
 
-  it("should initialize jsdom environment", () => {
-    expect(document.body).toBeInTheDocument();
-    expect(localStorage.length).toBe(0);
-    expect(typeof window).toBe("object");
-  });
-
   it("should render message input with initial state", async () => {
     const importedModule = await import("./MessageInput");
     const MessageInput = importedModule.MessageInput;
-
-    console.log("Module exports:", Object.keys(importedModule));
-    console.log("MessageInput type:", typeof MessageInput);
 
     const onSendMessage = vi.fn();
 
@@ -156,13 +147,13 @@ describe("MessageInput", () => {
     const counter = screen.getByText("0 / 500");
 
     const rawDrafts = localStorage.getItem("chatspace:drafts:guest");
-    const parsedDrafts = rawDrafts ? JSON.parse(rawDrafts) : null;
 
     expect(textarea).toHaveValue("");
     expect(counter).toBeInTheDocument();
     expect(sendButton).toBeDisabled();
+
     expect(rawDrafts).toBeNull();
-    expect(parsedDrafts).toBeNull();
+
     expect(onSendMessage).not.toHaveBeenCalled();
   });
 
@@ -185,7 +176,7 @@ describe("MessageInput", () => {
 
     await user.type(textarea, "Hello Alex!");
 
-    expect(textarea).toBeEnabled();
+    expect(sendButton).toBeEnabled();
     expect(onSendMessage).not.toHaveBeenCalled();
 
     await user.click(sendButton);
