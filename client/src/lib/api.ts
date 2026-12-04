@@ -46,7 +46,7 @@ export async function apiRequest<T>(
   return data as T;
 }
 
-type ApiRequestOptions = Omit<RequestInit, "method" | "body">;
+export type ApiRequestOptions = Omit<RequestInit, "method" | "body">;
 
 function buildJsonRequestOptions(
   body: unknown,
@@ -54,14 +54,26 @@ function buildJsonRequestOptions(
 ): RequestInit {
   const headers = new Headers(options?.headers);
 
-  if (body !== undefined) {
-    headers.set("Content-Type", "application/json");
+  if (body === undefined) {
+    return {
+      ...options,
+      headers,
+      body: undefined,
+    };
   }
+
+  const serializedBody = JSON.stringify(body);
+
+  if (serializedBody === undefined) {
+    throw new TypeError("Failed to serialize request body to JSON");
+  }
+
+  headers.set("Content-Type", "application/json");
 
   return {
     ...options,
     headers,
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    body: serializedBody,
   };
 }
 
@@ -72,6 +84,7 @@ export function apiGet<T>(
   return apiRequest<T>(endpointPath, {
     ...options,
     method: "GET",
+    body: undefined,
   });
 }
 
@@ -104,5 +117,6 @@ export function apiDelete<T>(
   return apiRequest<T>(endpointPath, {
     ...options,
     method: "DELETE",
+    body: undefined,
   });
 }
