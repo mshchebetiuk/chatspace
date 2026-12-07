@@ -1,5 +1,5 @@
 import { buildApiUrl } from "./apiConfig";
-import { ApiError } from "./apiError";
+import { ApiError, ApiNetworkError } from "./apiError";
 
 function buildRequestHeaders(customHeaders?: HeadersInit): Headers {
   const headers = new Headers(customHeaders);
@@ -11,38 +11,80 @@ function buildRequestHeaders(customHeaders?: HeadersInit): Headers {
   return headers;
 }
 
+async function parseJsonResponse(response: Response): Promise<unknown> {
+  try {
+    const data: unknown = await response.json();
+    return data;
+  } catch (error: unknown) {
+    if (error instanceof SyntaxError) {
+      throw new ApiError("Invalid JSON response", response.status);
+    }
+
+    throw error;
+  }
+}
+
+async function extractErrorMessage(response: Response): Promise<string> {
+  const fallbackMessage = `Request failed with status ${response.status}`;
+
+  try {
+    const errorBody: unknown = await response.json();
+
+    if (
+      typeof errorBody === "object" &&
+      errorBody !== null &&
+      "error" in errorBody &&
+      typeof errorBody.error === "string" &&
+      errorBody.error.trim().length > 0
+    ) {
+      return errorBody.error;
+    }
+
+    return fallbackMessage;
+  } catch (error: unknown) {
+    if (error instanceof SyntaxError) {
+      return fallbackMessage;
+    }
+
+    throw error;
+  }
+}
+
 export async function apiRequest<T>(
   endpointPath: string,
   options?: RequestInit,
 ): Promise<T> {
   const url = buildApiUrl(endpointPath);
-  const response = await fetch(url, {
-    ...options,
-    headers: buildRequestHeaders(options?.headers),
-  });
+  const headers = buildRequestHeaders(options?.headers);
+  let response: Response;
 
-  if (!response.ok) {
-    let message = `Request failed with status ${response.status}`;
-
-    try {
-      const errorBody: unknown = await response.json();
-
-      if (
-        typeof errorBody === "object" &&
-        errorBody !== null &&
-        "error" in errorBody &&
-        typeof errorBody.error === "string"
-      ) {
-        message = errorBody.error;
-      }
-    } catch {
-      // If the response could not be parsed as JSON, we store the standard fallback message. =)
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch (error: unknown) {
+    if (options?.signal?.aborted) {
+      throw error;
     }
 
+    if (error instanceof TypeError) {
+      throw new ApiNetworkError("Network request failed", error);
+    }
+
+    throw error;
+  }
+
+  if (!response.ok) {
+    const message = await extractErrorMessage(response);
     throw new ApiError(message, response.status);
   }
 
-  const data: unknown = await response.json();
+  if (response.status === 204 || response.status === 205) {
+    return undefined as T;
+  }
+
+  const data: unknown = await parseJsonResponse(response);
   return data as T;
 }
 
