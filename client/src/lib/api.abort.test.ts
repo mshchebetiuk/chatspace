@@ -1,5 +1,15 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 
+function isOkResponse(value: unknown): value is { ok: boolean } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    "ok" in value &&
+    typeof value.ok === "boolean"
+  );
+}
+
 describe("API request cancellation with AbortController", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -45,7 +55,14 @@ describe("API request cancellation with AbortController", () => {
     let caughtError: unknown;
 
     try {
-      await apiGet("/test-endpoint", { signal: controller.signal });
+      await apiGet(
+        "/test-endpoint",
+        {
+          responseType: "json",
+          validateData: isOkResponse,
+        },
+        { signal: controller.signal },
+      );
     } catch (error) {
       caughtError = error;
     }

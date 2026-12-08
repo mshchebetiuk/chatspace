@@ -1,5 +1,10 @@
 import { buildApiUrl } from "./apiConfig";
 import { ApiError, ApiNetworkError } from "./apiError";
+import type {
+  ApiJsonResponseOptions,
+  ApiVoidResponseOptions,
+  ApiResponseOptions,
+} from "./apiTypes";
 
 function buildRequestHeaders(customHeaders?: HeadersInit): Headers {
   const headers = new Headers(customHeaders);
@@ -50,10 +55,10 @@ async function extractErrorMessage(response: Response): Promise<string> {
   }
 }
 
-export async function apiRequest<T>(
+async function executeRequest(
   endpointPath: string,
   options?: RequestInit,
-): Promise<T> {
+): Promise<Response> {
   const url = buildApiUrl(endpointPath);
   const headers = buildRequestHeaders(options?.headers);
   let response: Response;
@@ -80,12 +85,54 @@ export async function apiRequest<T>(
     throw new ApiError(message, response.status);
   }
 
-  if (response.status === 204 || response.status === 205) {
-    return undefined as T;
+  return response;
+}
+
+export function apiRequest<T>(
+  endpointPath: string,
+  responseOptions: ApiJsonResponseOptions<T>,
+  options?: RequestInit,
+): Promise<T>;
+
+export async function apiRequest(
+  endpointPath: string,
+  responseOptions: ApiVoidResponseOptions,
+  options?: RequestInit,
+): Promise<void>;
+
+export async function apiRequest<T>(
+  endpointPath: string,
+  responseOptions: ApiResponseOptions<T>,
+  options?: RequestInit,
+): Promise<T | void> {
+  const response = await executeRequest(endpointPath, options);
+  const isEmptyStatus = response.status === 204 || response.status === 205;
+
+  if (responseOptions.responseType === "void") {
+    if (!isEmptyStatus) {
+      throw new ApiError(
+        `Expected empty response (204 or 205), received status ${response.status}`,
+        response.status,
+      );
+    }
+
+    return undefined;
+  }
+
+  if (isEmptyStatus) {
+    throw new ApiError(
+      `Expected JSON response body, received empty status ${response.status}`,
+      response.status,
+    );
   }
 
   const data: unknown = await parseJsonResponse(response);
-  return data as T;
+
+  if (!responseOptions.validateData(data)) {
+    throw new ApiError("Response data failed validation", response.status);
+  }
+
+  return data;
 }
 
 export type ApiRequestOptions = Omit<RequestInit, "method" | "body">;
@@ -121,44 +168,124 @@ function buildJsonRequestOptions(
 
 export function apiGet<T>(
   endpointPath: string,
+  responseOptions: ApiJsonResponseOptions<T>,
   options?: ApiRequestOptions,
-): Promise<T> {
-  return apiRequest<T>(endpointPath, {
+): Promise<T>;
+
+export function apiGet(
+  endpointPath: string,
+  responseOptions: ApiVoidResponseOptions,
+  options?: ApiRequestOptions,
+): Promise<void>;
+
+export function apiGet<T>(
+  endpointPath: string,
+  responseOptions: ApiResponseOptions<T>,
+  options?: ApiRequestOptions,
+): Promise<T | void> {
+  const requestInit: RequestInit = {
     ...options,
     method: "GET",
     body: undefined,
-  });
+  };
+
+  if (responseOptions.responseType === "void") {
+    return apiRequest(endpointPath, responseOptions, requestInit);
+  }
+
+  return apiRequest<T>(endpointPath, responseOptions, requestInit);
 }
 
 export function apiPost<TResponse, TBody = unknown>(
   endpointPath: string,
+  responseOptions: ApiJsonResponseOptions<TResponse>,
   body?: TBody,
   options?: ApiRequestOptions,
-): Promise<TResponse> {
-  return apiRequest<TResponse>(endpointPath, {
+): Promise<TResponse>;
+
+export function apiPost<TBody = unknown>(
+  endpointPath: string,
+  responseOptions: ApiVoidResponseOptions,
+  body?: TBody,
+  options?: ApiRequestOptions,
+): Promise<void>;
+
+export async function apiPost<TResponse, TBody = unknown>(
+  endpointPath: string,
+  responseOptions: ApiResponseOptions<TResponse>,
+  body?: TBody,
+  options?: ApiRequestOptions,
+): Promise<TResponse | void> {
+  const requestInit: RequestInit = {
     ...buildJsonRequestOptions(body, options),
     method: "POST",
-  });
+  };
+
+  if (responseOptions.responseType === "void") {
+    return apiRequest(endpointPath, responseOptions, requestInit);
+  }
+
+  return apiRequest<TResponse>(endpointPath, responseOptions, requestInit);
 }
 
 export function apiPatch<TResponse, TBody = unknown>(
   endpointPath: string,
+  responseOptions: ApiJsonResponseOptions<TResponse>,
   body?: TBody,
   options?: ApiRequestOptions,
-): Promise<TResponse> {
-  return apiRequest<TResponse>(endpointPath, {
+): Promise<TResponse>;
+
+export function apiPatch<TBody = unknown>(
+  endpointPath: string,
+  responseOptions: ApiVoidResponseOptions,
+  body?: TBody,
+  options?: ApiRequestOptions,
+): Promise<void>;
+
+export async function apiPatch<TResponse, TBody = unknown>(
+  endpointPath: string,
+  responseOptions: ApiResponseOptions<TResponse>,
+  body?: TBody,
+  options?: ApiRequestOptions,
+): Promise<TResponse | void> {
+  const requestInit: RequestInit = {
     ...buildJsonRequestOptions(body, options),
     method: "PATCH",
-  });
+  };
+
+  if (responseOptions.responseType === "void") {
+    return apiRequest(endpointPath, responseOptions, requestInit);
+  }
+
+  return apiRequest<TResponse>(endpointPath, responseOptions, requestInit);
 }
 
 export function apiDelete<T>(
   endpointPath: string,
+  responseOptions: ApiJsonResponseOptions<T>,
   options?: ApiRequestOptions,
-): Promise<T> {
-  return apiRequest<T>(endpointPath, {
+): Promise<T>;
+
+export function apiDelete(
+  endpointPath: string,
+  responseOptions: ApiVoidResponseOptions,
+  options?: ApiRequestOptions,
+): Promise<void>;
+
+export async function apiDelete<T>(
+  endpointPath: string,
+  responseOptions: ApiResponseOptions<T>,
+  options?: ApiRequestOptions,
+): Promise<T | void> {
+  const requestInit: RequestInit = {
     ...options,
     method: "DELETE",
     body: undefined,
-  });
+  };
+
+  if (responseOptions.responseType === "void") {
+    return apiRequest(endpointPath, responseOptions, requestInit);
+  }
+
+  return apiRequest<T>(endpointPath, responseOptions, requestInit);
 }
