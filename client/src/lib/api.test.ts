@@ -2,6 +2,14 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const fetchMock = vi.fn<typeof fetch>();
 
+function isOkResponse(value: unknown): value is { ok: boolean } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  return "ok" in value && typeof value.ok === "boolean";
+}
+
 describe("API Client", () => {
   beforeEach(() => {
     vi.resetModules();
@@ -18,5 +26,222 @@ describe("API Client", () => {
   it("should replace global fetch with a mock", () => {
     expect(vi.isMockFunction(globalThis.fetch)).toBe(true);
     expect(globalThis.fetch).toBe(fetchMock);
+  });
+
+  it("should send a GET request to the correct URL", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    await apiGet("/health", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://localhost:4000/health");
+  });
+
+  it("should use the GET HTTP method", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    await apiGet("/health", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.method).toBe("GET");
+  });
+
+  it("should not include a request body for GET", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    await apiGet("/health", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.body).toBeUndefined();
+  });
+
+  it("should include the default Accept header", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    await apiGet("/health", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Accept")).toBe("application/json");
+  });
+
+  it("should return validated JSON response data", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    const result = await apiGet("/health", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: true });
+  });
+
+  const requestBody = {
+    content: "Hello, ChatSpace!",
+  };
+
+  it("should send a POST request to the correct URL", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 201 }),
+    );
+
+    const { apiPost } = await import("./api");
+
+    await apiPost(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      requestBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://localhost:4000/messages");
+  });
+
+  it("should use the POST HTTP method", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 201 }),
+    );
+
+    const { apiPost } = await import("./api");
+
+    await apiPost(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      requestBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.method).toBe("POST");
+  });
+
+  it("should serialize the POST request body to JSON", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 201 }),
+    );
+
+    const { apiPost } = await import("./api");
+
+    await apiPost(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      requestBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.body).toBe(JSON.stringify(requestBody));
+  });
+
+  it("should include the JSON Content-Type header", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 201 }),
+    );
+
+    const { apiPost } = await import("./api");
+
+    await apiPost(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      requestBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("should include the default Accept header for POST", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 201 }),
+    );
+
+    const { apiPost } = await import("./api");
+
+    await apiPost(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      requestBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Accept")).toBe("application/json");
+  });
+
+  it("should handle POST requests without a body", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 201 }),
+    );
+
+    const { apiPost } = await import("./api");
+
+    await apiPost("/messages", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(options?.body).toBeUndefined();
+    expect(headers.get("Content-Type")).toBeNull();
+  });
+
+  it("should return validated POST response body", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 201 }),
+    );
+
+    const { apiPost } = await import("./api");
+
+    const result = await apiPost(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      requestBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: true });
   });
 });
