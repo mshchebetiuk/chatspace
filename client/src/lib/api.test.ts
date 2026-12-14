@@ -244,4 +244,136 @@ describe("API Client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ ok: true });
   });
+
+  const updateBody = {
+    content: "Updated ChatSpace message",
+  };
+
+  it("should send a PATCH request to the correct URL", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiPatch } = await import("./api");
+
+    await apiPatch(
+      "/messages/1",
+      { responseType: "json", validateData: isOkResponse },
+      updateBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://localhost:4000/messages/1");
+  });
+
+  it("should use the PATCH HTTP method", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiPatch } = await import("./api");
+
+    await apiPatch(
+      "/messages/1",
+      { responseType: "json", validateData: isOkResponse },
+      updateBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.method).toBe("PATCH");
+  });
+
+  it("should serialize the PATCH request body to JSON", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiPatch } = await import("./api");
+
+    await apiPatch(
+      "/messages/1",
+      { responseType: "json", validateData: isOkResponse },
+      updateBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.body).toBe(JSON.stringify(updateBody));
+  });
+
+  it("should include the JSON Content-Type header for PATCH", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiPatch } = await import("./api");
+
+    await apiPatch(
+      "/messages/1",
+      { responseType: "json", validateData: isOkResponse },
+      updateBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("should include the default Accept header of PATCH", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiPatch } = await import("./api");
+
+    await apiPatch(
+      "/messages/1",
+      { responseType: "json", validateData: isOkResponse },
+      updateBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Accept")).toBe("application/json");
+  });
+
+  it("should handle PATCH requests without a body", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiPatch } = await import("./api");
+
+    await apiPatch("/messages/1", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(options?.body).toBeUndefined();
+    expect(headers.get("Content-Type")).toBeNull();
+  });
+
+  it("should return validated PATCH response data", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiPatch } = await import("./api");
+
+    const result = await apiPatch(
+      "/messages/1",
+      { responseType: "json", validateData: isOkResponse },
+      updateBody,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: true });
+  });
 });
