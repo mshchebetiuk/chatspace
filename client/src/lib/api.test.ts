@@ -376,4 +376,120 @@ describe("API Client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ ok: true });
   });
+
+  it("should send a DELETE request to the correct URL", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiDelete } = await import("./api");
+
+    await apiDelete("/messages/1", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://localhost:4000/messages/1");
+  });
+
+  it("should use the DELETE HTTP method", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiDelete } = await import("./api");
+
+    await apiDelete("/messages/1", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.method).toBe("DELETE");
+  });
+
+  it("should not include a request body for DELETE", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiDelete } = await import("./api");
+
+    await apiDelete("/messages/1", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.body).toBeUndefined();
+  });
+
+  it("should include the default Accept header for DELETE", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiDelete } = await import("./api");
+
+    await apiDelete("/messages/1", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Accept")).toBe("application/json");
+  });
+
+  it("should not include a default Content-Type header for DELETE", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiDelete } = await import("./api");
+
+    await apiDelete("/messages/1", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Content-Type")).toBeNull();
+  });
+
+  it("should return validated DELETE response data", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiDelete } = await import("./api");
+
+    const result = await apiDelete("/messages/1", {
+      responseType: "json",
+      validateData: isOkResponse,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: true });
+  });
+
+  it("should return undefined for a 204 DELETE response", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const { apiDelete } = await import("./api");
+
+    const result = await apiDelete("/messages/1", {
+      responseType: "void",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toBeUndefined();
+  });
 });
