@@ -492,4 +492,136 @@ describe("API Client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(result).toBeUndefined();
   });
+
+  it("should forward custom headers", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    await apiGet(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { headers: { "X-Custom-Header": "test-value" } },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("X-Custom-Header")).toBe("test-value");
+  });
+
+  it("should forward the Authorization header", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    await apiGet(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { headers: { Authorization: "Bearer test-token" } },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Authorization")).toBe("Bearer test-token");
+  });
+
+  it("should allow overriding the Accept header", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    await apiGet(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { headers: { Accept: "text/plain" } },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Accept")).toBe("text/plain");
+  });
+
+  it("should keep JSON Content-Type when posting a JSON body with custom options", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 201 }),
+    );
+
+    const { apiPost } = await import("./api");
+
+    await apiPost(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { content: "Hello, ChatSpace!" },
+      { headers: { "Content-Type": "text/plain" } },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("should forward request credentials", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    await apiGet(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { credentials: "include" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.credentials).toBe("include");
+  });
+
+  it("should forward the AbortSignal instance", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+    const controller = new AbortController();
+
+    await apiGet(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { signal: controller.signal },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.signal).toBe(controller.signal);
+  });
+
+  it("should forward additional RequestInit options such as cache", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiGet } = await import("./api");
+
+    await apiGet(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { cache: "no-store" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options?.cache).toBe("no-store");
+  });
 });
