@@ -624,4 +624,107 @@ describe("API Client", () => {
     const [, options] = fetchMock.mock.calls[0];
     expect(options?.cache).toBe("no-store");
   });
+
+  it("should parse a valid JSON response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const { apiRequest } = await import("./api");
+
+    const result = await apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: true });
+  });
+
+  it("should parse valid JSON containing a false boolean", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: false }), { status: 200 }),
+    );
+
+    const { apiRequest } = await import("./api");
+
+    const result = await apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: false });
+  });
+
+  it("should throw ApiError for malformed JSON", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("{invalid json}", { status: 200 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Invalid JSON response",
+      status: 200,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should throw ApiError for an empty JSON response body", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 200 }));
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Invalid JSON response",
+      status: 200,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should throw ApiError when the response contains HTML instead of JSON", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("<html><body>Error</body></html>", {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html",
+        },
+      }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Invalid JSON response",
+      status: 200,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
