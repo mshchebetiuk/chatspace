@@ -727,4 +727,68 @@ describe("API Client", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("should return undefined for a 204 No Content response", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const { apiRequest } = await import("./api");
+
+    const result = await apiRequest(
+      "/messages/1",
+      { responseType: "void" },
+      { method: "DELETE" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toBeUndefined();
+  });
+
+  it("should return undefined for a 205 Reset Content response", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 205 }));
+
+    const { apiRequest } = await import("./api");
+
+    const result = await apiRequest(
+      "/messages/1",
+      { responseType: "void" },
+      { method: "PATCH" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toBeUndefined();
+  });
+
+  it("should not parse JSON for a 204 No Content response", async () => {
+    const response = new Response(null, { status: 204 });
+    const jsonSpy = vi.spyOn(response, "json");
+    fetchMock.mockResolvedValueOnce(response);
+
+    const { apiRequest } = await import("./api");
+
+    await apiRequest(
+      "/messages/1",
+      { responseType: "void" },
+      { method: "DELETE" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(jsonSpy).not.toHaveBeenCalled();
+  });
+
+  it("should not parse JSON for a 205 Reset Content response", async () => {
+    const response = new Response(null, { status: 205 });
+    const jsonSpy = vi.spyOn(response, "json");
+    fetchMock.mockResolvedValueOnce(response);
+
+    const { apiRequest } = await import("./api");
+
+    await apiRequest(
+      "/messages/1",
+      { responseType: "void" },
+      { method: "PATCH" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(jsonSpy).not.toHaveBeenCalled();
+  });
 });
