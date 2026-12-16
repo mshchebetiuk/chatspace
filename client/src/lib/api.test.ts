@@ -791,4 +791,130 @@ describe("API Client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(jsonSpy).not.toHaveBeenCalled();
   });
+
+  it("should reject a 204 response when JSON is expected", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages/1",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "DELETE" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Expected JSON response body, received empty status 204",
+      status: 204,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should reject a 205 response when JSON is expected", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 205 }));
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages/1",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "PATCH" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Expected JSON response body, received empty status 205",
+      status: 205,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should reject a 200 response when void is expected", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 200 }));
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages/1",
+      { responseType: "void" },
+      { method: "DELETE" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Expected empty response (204 or 205), received status 200",
+      status: 200,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should reject a 201 response when void is expected", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 201 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages/1",
+      { responseType: "void" },
+      { method: "POST" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Expected empty response (204 or 205), received status 201",
+      status: 201,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should reject JSON with an invalid property type", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: "true" }), { status: 200 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Response data failed validation",
+      status: 200,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should reject JSON with a missing required property", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({}), { status: 200 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Response data failed validation",
+      status: 200,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
