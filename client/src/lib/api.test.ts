@@ -1141,4 +1141,183 @@ describe("API Client", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("should use a fallback message when the error property is missing", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: false }), { status: 500 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      status: 500,
+      message: "Request failed with status 500",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should use a fallback message when the error property is not a string", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 123 }), { status: 500 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      status: 500,
+      message: "Request failed with status 500",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should use a fallback message when the error message is empty", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "" }), { status: 400 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "POST" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      status: 400,
+      message: "Request failed with status 400",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should use a fallback message when the error message contains only whitespace", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "   " }), { status: 400 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "POST" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      status: 400,
+      message: "Request failed with status 400",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should use a fallback message for malformed JSON error responses", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("{invalid json}", { status: 500 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      status: 500,
+      message: "Request failed with status 500",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should use a fallback message for HTML error responses", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("<html><body>502 Bad Gateway</body></html>", {
+        status: 502,
+        headers: {
+          "Content-Type": "text/html",
+        },
+      }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      status: 502,
+      message: "Request failed with status 502",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should use a fallback message for an empty error response body", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      status: 500,
+      message: "Request failed with status 500",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should use a fallback message when the JSON error body is null", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(null), { status: 500 }),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      status: 500,
+      message: "Request failed with status 500",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
