@@ -917,4 +917,228 @@ describe("API Client", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("should throw ApiError for a 400 Bad response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: "Invalid request body",
+        }),
+        { status: 400 },
+      ),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "POST" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Invalid request body",
+      status: 400,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should throw ApiError for a 401 Unauthorized response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: "Unauthorized",
+        }),
+        { status: 401 },
+      ),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Unauthorized",
+      status: 401,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should throw ApiError for a 403 Forbidden response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: "Access denied",
+        }),
+        { status: 403 },
+      ),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "DELETE" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Access denied",
+      status: 403,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should throw ApiError for a 404 Not Found response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: "Message not found",
+        }),
+        { status: 404 },
+      ),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Message not found",
+      status: 404,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should throw ApiError for a 409 Conflict response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: "Resource conflict",
+        }),
+        { status: 409 },
+      ),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "POST" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Resource conflict",
+      status: 409,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should throw ApiError for a 429 Too Many Requets response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: "Too many requests",
+        }),
+        { status: 429 },
+      ),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/messages",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "POST" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Too many requests",
+      status: 429,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should throw ApiError for a 500 Internal Server Error response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: "Internal server error",
+        }),
+        { status: 500 },
+      ),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Internal server error",
+      status: 500,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should throw ApiError for a 503 Service Unavailable response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: "Service unavailable",
+        }),
+        { status: 503 },
+      ),
+    );
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Service unavailable",
+      status: 503,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
