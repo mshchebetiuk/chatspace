@@ -1320,4 +1320,118 @@ describe("API Client", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("should throw ApiNetworkError when fetch rejects with TypeError", async () => {
+    const networkError = new TypeError("Failed to fetch");
+    fetchMock.mockRejectedValueOnce(networkError);
+
+    const { apiRequest } = await import("./api");
+    const { ApiNetworkError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiNetworkError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should provide a consistent network error message", async () => {
+    const networkError = new TypeError("Failed to fetch");
+    fetchMock.mockRejectedValueOnce(networkError);
+
+    const { apiRequest } = await import("./api");
+    const { ApiNetworkError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiNetworkError);
+    await expect(requestPromise).rejects.toMatchObject({
+      message: "Network request failed",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should preserve the ApiNetworkError name", async () => {
+    const networkError = new TypeError("Failed to fetch");
+    fetchMock.mockRejectedValueOnce(networkError);
+
+    const { apiRequest } = await import("./api");
+    const { ApiNetworkError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiNetworkError);
+    await expect(requestPromise).rejects.toHaveProperty(
+      "name",
+      "ApiNetworkError",
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should preserve the original network error as its cause", async () => {
+    const networkError = new TypeError("Failed to fetch");
+    fetchMock.mockRejectedValueOnce(networkError);
+
+    const { apiRequest } = await import("./api");
+
+    let caughtError: unknown;
+
+    try {
+      await apiRequest(
+        "/health",
+        { responseType: "json", validateData: isOkResponse },
+        { method: "GET" },
+      );
+    } catch (error) {
+      caughtError = error;
+    }
+
+    expect(caughtError).toBeInstanceOf(Error);
+    expect((caughtError as { cause?: unknown }).cause).toBe(networkError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should not classify a network error as ApiError", async () => {
+    const networkError = new TypeError("Failed to fetch");
+    fetchMock.mockRejectedValueOnce(networkError);
+
+    const { apiRequest } = await import("./api");
+    const { ApiError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.not.toBeInstanceOf(ApiError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should not assign an HTTP status to a network error", async () => {
+    const networkError = new TypeError("Failed to fetch");
+    fetchMock.mockRejectedValueOnce(networkError);
+
+    const { apiRequest } = await import("./api");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.not.toHaveProperty("status");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
