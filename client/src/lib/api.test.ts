@@ -1434,4 +1434,134 @@ describe("API Client", () => {
     await expect(requestPromise).rejects.not.toHaveProperty("status");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("should propagate the original AbortError", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const abortError = controller.signal.reason;
+    fetchMock.mockRejectedValueOnce(abortError);
+
+    const { apiRequest } = await import("./api");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET", signal: controller.signal },
+    );
+
+    await expect(requestPromise).rejects.toBe(abortError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should preserve a custom Error abort reason", async () => {
+    const controller = new AbortController();
+    const abortReason = new Error("Request cancelled by user");
+    controller.abort(abortReason);
+    fetchMock.mockRejectedValueOnce(abortReason);
+
+    const { apiRequest } = await import("./api");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET", signal: controller.signal },
+    );
+
+    await expect(requestPromise).rejects.toBe(abortReason);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should not wrap a TypeError abort reason in ApiNetworkError", async () => {
+    const controller = new AbortController();
+    const abortReason = new TypeError("Custom abort reason");
+    controller.abort(abortReason);
+    fetchMock.mockRejectedValueOnce(abortReason);
+
+    const { apiRequest } = await import("./api");
+    const { ApiNetworkError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET", signal: controller.signal },
+    );
+
+    await expect(requestPromise).rejects.toBe(abortReason);
+    await expect(requestPromise).rejects.not.toBeInstanceOf(ApiNetworkError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should classify TypeError as ApiNetworkError when the signal is not aborted", async () => {
+    const controller = new AbortController();
+    expect(controller.signal.aborted).toBe(false);
+
+    const networkError = new TypeError("Failed to fetch");
+    fetchMock.mockRejectedValueOnce(networkError);
+
+    const { apiRequest } = await import("./api");
+    const { ApiNetworkError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET", signal: controller.signal },
+    );
+
+    await expect(requestPromise).rejects.toBeInstanceOf(ApiNetworkError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should propagate an unexpected Error without wrapping it", async () => {
+    const unexpectedError = new Error("Unexpected boom");
+    fetchMock.mockRejectedValueOnce(unexpectedError);
+
+    const { apiRequest } = await import("./api");
+    const { ApiError, ApiNetworkError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBe(unexpectedError);
+    await expect(requestPromise).rejects.not.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.not.toBeInstanceOf(ApiNetworkError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should propagate an unexpected RangeError without wrapping it", async () => {
+    const rangeError = new RangeError("Out of range");
+    fetchMock.mockRejectedValueOnce(rangeError);
+
+    const { apiRequest } = await import("./api");
+    const { ApiError, ApiNetworkError } = await import("./apiError");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBe(rangeError);
+    await expect(requestPromise).rejects.not.toBeInstanceOf(ApiError);
+    await expect(requestPromise).rejects.not.toBeInstanceOf(ApiNetworkError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("should propagate a non-Error rejection value", async () => {
+    const rejectionValue = "Unexpected failure";
+    fetchMock.mockRejectedValueOnce(rejectionValue);
+
+    const { apiRequest } = await import("./api");
+
+    const requestPromise = apiRequest(
+      "/health",
+      { responseType: "json", validateData: isOkResponse },
+      { method: "GET" },
+    );
+
+    await expect(requestPromise).rejects.toBe(rejectionValue);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
